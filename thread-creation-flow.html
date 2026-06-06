@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThreadHive — Create Thread Request Flow</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent-fe: #61dafb;
+    --accent-redux: #764abc;
+    --accent-axios: #5a67d8;
+    --accent-be: #68d391;
+    --accent-db: #f6ad55;
+    --accent-auth: #fc8181;
+    --text: #e2e8f0;
+    --muted: #718096;
+    --tag-bg: #2d3748;
+    --code-bg: #0d1117;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px 64px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    background: linear-gradient(90deg, var(--accent-fe), var(--accent-redux), var(--accent-be));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 48px;
+    font-size: 0.95rem;
+  }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 48px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 0.82rem;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── PIPELINE ── */
+  .pipeline {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Section dividers */
+  .section-label {
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 24px 0 10px;
+    position: relative;
+  }
+  .section-label::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0; right: 0;
+    height: 1px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .section-label span {
+    position: relative;
+    z-index: 1;
+    background: var(--bg);
+    padding: 0 16px;
+  }
+
+  /* ── STEP CARD ── */
+  .step {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    gap: 0 16px;
+    align-items: stretch;
+    position: relative;
+  }
+
+  /* Connector column */
+  .step-connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .step-num {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    border: 2px solid;
+    position: relative;
+    z-index: 1;
+  }
+  .step-line {
+    width: 2px;
+    flex: 1;
+    min-height: 20px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+  .step:last-child .step-line { display: none; }
+
+  /* Card body */
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+  }
+  .step-card:hover {
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.08);
+  }
+  .step-card.open { border-color: transparent; }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+  }
+  .step-icon {
+    font-size: 1.4rem;
+    flex-shrink: 0;
+  }
+  .step-meta { flex: 1; min-width: 0; }
+  .step-title {
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 2px;
+  }
+  .step-file {
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .chevron {
+    color: var(--muted);
+    font-size: 1rem;
+    transition: transform 0.25s;
+    flex-shrink: 0;
+  }
+  .step-card.open .chevron { transform: rotate(180deg); }
+
+  /* Expandable body */
+  .step-body {
+    display: none;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .step-card.open .step-body { display: block; }
+
+  .step-body-inner {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .desc {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: #a0aec0;
+  }
+
+  .payload-box {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .payload-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 6px 12px;
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--border);
+  }
+  pre {
+    padding: 14px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.78rem;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: #e2e8f0;
+    white-space: pre;
+  }
+
+  /* Syntax highlight helpers */
+  .kw { color: #c792ea; }
+  .fn { color: #82aaff; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cm { color: #546e7a; font-style: italic; }
+  .key { color: #80cbc4; }
+  .val { color: #c3e88d; }
+  .tag { color: #89ddff; }
+  .attr { color: #ffcb6b; }
+
+  /* HTTP badge row */
+  .http-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .http-method {
+    font-family: monospace;
+    font-weight: 800;
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: #276749;
+    color: #9ae6b4;
+    border: 1px solid #276749;
+  }
+  .http-url {
+    font-family: 'Cascadia Code', monospace;
+    font-size: 0.8rem;
+    color: var(--accent-axios);
+    background: var(--code-bg);
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  /* Data flow arrow between sections */
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+    gap: 8px;
+  }
+  .flow-arrow-line {
+    height: 2px;
+    width: 60px;
+    background: linear-gradient(90deg, var(--border), var(--accent-axios));
+  }
+  .flow-arrow-label {
+    font-size: 0.72rem;
+    color: var(--accent-axios);
+    font-weight: 600;
+    background: var(--surface);
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+  .flow-arrow-line-r {
+    height: 2px;
+    width: 60px;
+    background: linear-gradient(90deg, var(--accent-axios), var(--border));
+  }
+
+  /* Response return path */
+  .return-path {
+    max-width: 960px;
+    margin: 32px auto 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .return-path h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 14px;
+  }
+  .return-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .ret-step {
+    font-size: 0.78rem;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .ret-arrow {
+    color: var(--accent-be);
+    font-size: 1rem;
+  }
+
+  /* Data schema table */
+  .schema-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+  .schema-table th {
+    text-align: left;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .schema-table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(46,51,80,0.5);
+    font-family: 'Cascadia Code', monospace;
+    font-size: 0.76rem;
+    vertical-align: top;
+  }
+  .schema-table tr:last-child td { border-bottom: none; }
+  .req-badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #276749;
+    color: #9ae6b4;
+  }
+  .opt-badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #744210;
+    color: #fbd38d;
+  }
+  .type-chip {
+    color: var(--accent-fe);
+    font-size: 0.72rem;
+  }
+
+  /* Colors per layer */
+  .fe  { --layer-color: var(--accent-fe); }
+  .rdx { --layer-color: var(--accent-redux); }
+  .axs { --layer-color: var(--accent-axios); }
+  .be  { --layer-color: var(--accent-be); }
+  .db  { --layer-color: var(--accent-db); }
+  .auth { --layer-color: var(--accent-auth); }
+
+  .step-num  { border-color: var(--layer-color); color: var(--layer-color); background: color-mix(in srgb, var(--layer-color) 10%, transparent); }
+  .step-line { background: color-mix(in srgb, var(--layer-color) 30%, var(--border)); }
+  .step-badge { background: color-mix(in srgb, var(--layer-color) 15%, transparent); color: var(--layer-color); border: 1px solid color-mix(in srgb, var(--layer-color) 40%, transparent); }
+  .step-card.open { border-color: var(--layer-color); box-shadow: 0 0 0 1px var(--layer-color); }
+</style>
+</head>
+<body>
+
+<h1>ThreadHive — Create Thread Flow</h1>
+<p class="subtitle">Click any step to expand the code. Follow the request from browser → MongoDB.</p>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#61dafb"></div> React Component</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#764abc"></div> Redux Thunk</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#5a67d8"></div> Axios HTTP</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fc8181"></div> Auth Middleware</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#68d391"></div> Controller / Service</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f6ad55"></div> MongoDB</div>
+</div>
+
+<div class="pipeline">
+
+  <!-- ── FRONTEND SECTION ── -->
+  <div class="section-label"><span>🌐 FRONTEND (React + Redux)</span></div>
+
+  <!-- Step 1 -->
+  <div class="step fe">
+    <div class="step-connector">
+      <div class="step-num">1</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">📝</div>
+        <div class="step-meta">
+          <div class="step-title">User Submits the Create Thread Form</div>
+          <div class="step-file">threadhive-frontend/src/components/Forms/CreateThreadForm.jsx → handleSubmit()</div>
+        </div>
+        <div class="step-badge">React</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            User fills in <strong>title</strong>, <strong>content</strong>, and selects a <strong>subreddit</strong>.
+            On submit, <code>handleSubmit</code> validates the fields, then dispatches the <code>createThreadThunk</code> Redux action with the collected data.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">handleSubmit — CreateThreadForm.jsx</div>
+            <pre><span class="kw">const</span> <span class="fn">handleSubmit</span> = <span class="kw">async</span> (e) => {
+  e.preventDefault();
+
+  <span class="cm">// Validate: subreddit must be selected</span>
+  <span class="kw">if</span> (!subredditToUse) {
+    alert(<span class="str">"Please select or create a subreddit."</span>);
+    <span class="kw">return</span>;
+  }
+
+  <span class="cm">// Dispatch Redux thunk with form data</span>
+  <span class="kw">const</span> resultAction = <span class="kw">await</span> dispatch(
+    <span class="fn">createThreadThunk</span>({
+      <span class="key">title</span>,
+      <span class="key">content</span>,
+      <span class="key">subreddit</span>: subredditToUse,
+    })
+  );
+
+  <span class="kw">if</span> (<span class="fn">createThreadThunk.fulfilled.match</span>(resultAction)) {
+    <span class="fn">onClose</span>();    <span class="cm">// closes the modal on success</span>
+  } <span class="kw">else</span> {
+    alert(<span class="str">"Failed to create thread. Please try again."</span>);
+  }
+};</pre>
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">Data collected from form</div>
+            <pre>{
+  <span class="key">"title"</span>:     <span class="str">"My first thread"</span>,
+  <span class="key">"content"</span>:   <span class="str">"This is the body text of the thread"</span>,
+  <span class="key">"subreddit"</span>: <span class="str">"64abc123def456789"</span>   <span class="cm">// MongoDB ObjectId</span>
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="step rdx">
+    <div class="step-connector">
+      <div class="step-num">2</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">⚡</div>
+        <div class="step-meta">
+          <div class="step-title">Redux Thunk Dispatched</div>
+          <div class="step-file">threadhive-frontend/src/reducers/threadListSlice.js → createThreadThunk</div>
+        </div>
+        <div class="step-badge">Redux</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            <code>createAsyncThunk</code> wraps the async call. It calls the <code>createThread</code> service function.
+            On success it returns the new thread (which Redux stores in state). On failure it calls <code>rejectWithValue</code>.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">threadListSlice.js</div>
+            <pre><span class="kw">export const</span> <span class="fn">createThreadThunk</span> = <span class="fn">createAsyncThunk</span>(
+  <span class="str">"threads/createThread"</span>,
+  <span class="kw">async</span> (data, thunkAPI) => {
+    <span class="kw">try</span> {
+      <span class="kw">const</span> newThread = <span class="kw">await</span> <span class="fn">createThread</span>(data);
+      <span class="kw">return</span> newThread;           <span class="cm">// → fulfilled action</span>
+    } <span class="kw">catch</span> (err) {
+      <span class="kw">return</span> thunkAPI.<span class="fn">rejectWithValue</span>(<span class="fn">handleApiError</span>(err));
+    }
+  }
+);</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="step axs">
+    <div class="step-connector">
+      <div class="step-num">3</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">🌍</div>
+        <div class="step-meta">
+          <div class="step-title">Axios POST Request Sent</div>
+          <div class="step-file">threadhive-frontend/src/services/threadService.js → createThread()</div>
+        </div>
+        <div class="step-badge">HTTP</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            <code>axiosInstance</code> has baseURL <code>http://localhost:5000/api</code>.
+            The endpoint <code>THREAD_API.CREATE</code> is <code>/threads</code>.
+            The JWT token is attached as an <code>Authorization: Bearer &lt;token&gt;</code> header.
+          </div>
+          <div class="http-row">
+            <div class="http-method">POST</div>
+            <div class="http-url">http://localhost:5000/api/threads</div>
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">threadService.js</div>
+            <pre><span class="kw">export const</span> <span class="fn">createThread</span> = <span class="kw">async</span> (data) => {
+  <span class="kw">const</span> res = <span class="kw">await</span> axiosInstance.<span class="fn">post</span>(
+    THREAD_API.CREATE,  <span class="cm">// → "/threads"</span>
+    data,
+    { <span class="key">headers</span>: <span class="fn">getAuthHeaders</span>() }
+  );
+  <span class="kw">return</span> res.data.data;
+};</pre>
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">Outgoing HTTP request</div>
+            <pre><span class="kw">POST</span> /api/threads HTTP/1.1
+<span class="key">Host:</span>          localhost:5000
+<span class="key">Authorization:</span> Bearer eyJhbGciOiJIUzI1NiIsInR5...
+<span class="key">Content-Type:</span>  application/json
+
+{
+  <span class="key">"title"</span>:     <span class="str">"My first thread"</span>,
+  <span class="key">"content"</span>:   <span class="str">"This is the body text"</span>,
+  <span class="key">"subreddit"</span>: <span class="str">"64abc123def456789"</span>
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Network boundary -->
+  <div class="flow-arrow">
+    <div class="flow-arrow-line"></div>
+    <div class="flow-arrow-label">🔒 HTTP over localhost — crosses network boundary</div>
+    <div class="flow-arrow-line-r"></div>
+  </div>
+
+  <!-- ── BACKEND SECTION ── -->
+  <div class="section-label"><span>⚙️ BACKEND (Express 5 + Node.js)</span></div>
+
+  <!-- Step 4 -->
+  <div class="step auth">
+    <div class="step-connector">
+      <div class="step-num">4</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">🔐</div>
+        <div class="step-meta">
+          <div class="step-title">Express Route → authHandler Middleware</div>
+          <div class="step-file">threadhive-backend/src/routes/threads.js  +  src/middleware/authHandler.js</div>
+        </div>
+        <div class="step-badge">Auth</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            The router mounts <code>authHandler</code> <em>before</em> the controller for POST routes.
+            The middleware extracts the JWT, verifies it with <code>JWT_SECRET</code>, looks up the user in MongoDB,
+            then attaches <code>req.user.userId</code> so downstream handlers know who is making the request.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">routes/threads.js — route registration</div>
+            <pre>router.<span class="fn">post</span>(<span class="str">"/"</span>, authHandler, createThread);
+<span class="cm">//              ↑ middleware  ↑ controller</span></pre>
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">middleware/authHandler.js</div>
+            <pre><span class="kw">const</span> <span class="fn">authHandler</span> = <span class="kw">async</span> (req, res, next) => {
+  <span class="cm">// 1. Extract token from header</span>
+  <span class="kw">const</span> token = req.header(<span class="str">'Authorization'</span>)
+                    ?.replace(<span class="str">'Bearer '</span>, <span class="str">''</span>);
+  <span class="kw">if</span> (!token)
+    <span class="kw">throw</span> <span class="fn">createAppError</span>(<span class="str">'No token provided.'</span>, <span class="num">401</span>);
+
+  <span class="cm">// 2. Verify signature</span>
+  <span class="kw">const</span> decoded = jwt.<span class="fn">verify</span>(token, process.env.JWT_SECRET);
+
+  <span class="cm">// 3. Confirm user exists in DB</span>
+  <span class="kw">const</span> user = <span class="kw">await</span> User.<span class="fn">findById</span>(decoded.userId)
+                           .<span class="fn">select</span>(<span class="str">'-password'</span>);
+  <span class="kw">if</span> (!user)
+    <span class="kw">throw</span> <span class="fn">createAppError</span>(<span class="str">'User not found.'</span>, <span class="num">401</span>);
+
+  <span class="cm">// 4. Attach userId for the controller</span>
+  req.user = { <span class="key">userId</span>: user._id };
+  <span class="fn">next</span>();
+};</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 5 -->
+  <div class="step be">
+    <div class="step-connector">
+      <div class="step-num">5</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">🎮</div>
+        <div class="step-meta">
+          <div class="step-title">Thread Controller — Validates & Delegates</div>
+          <div class="step-file">threadhive-backend/src/controllers/threadController.js → createThread()</div>
+        </div>
+        <div class="step-badge">Controller</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            The controller is the HTTP layer. It unpacks <code>req.body</code> and <code>req.user</code>,
+            checks all required fields are present, then hands off to the service layer.
+            It never touches the database directly.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">controllers/threadController.js</div>
+            <pre><span class="kw">export const</span> <span class="fn">createThread</span> = <span class="kw">async</span> (req, res) => {
+  <span class="cm">// Unpack HTTP request</span>
+  <span class="kw">const</span> { title, content, subreddit } = req.body;
+  <span class="kw">const</span> author = req.user.userId;   <span class="cm">// set by authHandler</span>
+
+  <span class="cm">// Validate required fields</span>
+  <span class="kw">if</span> (!title || !content || !subreddit)
+    <span class="kw">throw</span> <span class="fn">createAppError</span>(
+      <span class="str">"Title, content, and subreddit are required."</span>, <span class="num">400</span>
+    );
+
+  <span class="cm">// Delegate to service layer</span>
+  <span class="kw">const</span> populatedThread = <span class="kw">await</span> <span class="fn">createNewThread</span>(
+    title, content, author, subreddit
+  );
+
+  <span class="cm">// Return 201 Created</span>
+  res.<span class="fn">status</span>(<span class="num">201</span>).<span class="fn">json</span>({
+    <span class="key">success</span>: <span class="kw">true</span>,
+    <span class="key">message</span>: <span class="str">"Thread created successfully"</span>,
+    <span class="key">data</span>: populatedThread,
+  });
+};</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 6 -->
+  <div class="step be">
+    <div class="step-connector">
+      <div class="step-num">6</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">⚙️</div>
+        <div class="step-meta">
+          <div class="step-title">Thread Service — Business Logic & DB Write</div>
+          <div class="step-file">threadhive-backend/src/services/threadService.js → createNewThread()</div>
+        </div>
+        <div class="step-badge">Service</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            The service owns all business logic. It creates a Mongoose document, saves it,
+            then re-fetches it with <code>.populate()</code> to replace raw ObjectIds with the actual
+            subreddit name and author name before returning.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">services/threadService.js</div>
+            <pre><span class="kw">export const</span> <span class="fn">createNewThread</span> = <span class="kw">async</span> (
+  title, content, author, subreddit
+) => {
+  <span class="cm">// 1. Construct Mongoose document</span>
+  <span class="kw">const</span> newThread = <span class="kw">new</span> <span class="fn">Thread</span>({
+    title, content, author, subreddit
+  });
+
+  <span class="cm">// 2. Persist to MongoDB</span>
+  <span class="kw">await</span> newThread.<span class="fn">save</span>();
+
+  <span class="cm">// 3. Re-query with populated references</span>
+  <span class="kw">const</span> populatedThread = <span class="kw">await</span> Thread
+    .<span class="fn">findById</span>(newThread._id)
+    .<span class="fn">populate</span>({ <span class="key">path</span>: <span class="str">"subreddit"</span>, <span class="key">select</span>: <span class="str">"name description"</span> })
+    .<span class="fn">populate</span>({ <span class="key">path</span>: <span class="str">"author"</span>,    <span class="key">select</span>: <span class="str">"name"</span> });
+
+  <span class="kw">if</span> (!populatedThread)
+    <span class="kw">throw</span> <span class="fn">createAppError</span>(<span class="str">"Failed to create thread"</span>, <span class="num">500</span>);
+
+  <span class="kw">return</span> populatedThread;
+};</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DATABASE SECTION ── -->
+  <div class="section-label"><span>🗄️ DATABASE (MongoDB via Mongoose)</span></div>
+
+  <!-- Step 7 -->
+  <div class="step db">
+    <div class="step-connector">
+      <div class="step-num">7</div>
+      <div class="step-line"></div>
+    </div>
+    <div class="step-card" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-icon">🗄️</div>
+        <div class="step-meta">
+          <div class="step-title">Thread Model — MongoDB Document Written</div>
+          <div class="step-file">threadhive-backend/src/models/Thread.js — ThreadSchema</div>
+        </div>
+        <div class="step-badge">MongoDB</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="step-body">
+        <div class="step-body-inner">
+          <div class="desc">
+            Mongoose validates the document against the schema before inserting.
+            <code>author</code> and <code>subreddit</code> are stored as ObjectIds (foreign keys).
+            Timestamps (<code>createdAt</code>, <code>updatedAt</code>) are added automatically.
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">models/Thread.js — Schema fields</div>
+            <pre><span class="kw">const</span> ThreadSchema = <span class="kw">new</span> mongoose.Schema({
+  <span class="key">title</span>:      { <span class="key">type</span>: String,  <span class="key">required</span>: <span class="kw">true</span> },
+  <span class="key">content</span>:    { <span class="key">type</span>: String,  <span class="key">required</span>: <span class="kw">true</span> },
+  <span class="key">author</span>:     { <span class="key">type</span>: ObjectId, <span class="key">ref</span>: <span class="str">"User"</span>,      <span class="key">required</span>: <span class="kw">true</span> },
+  <span class="key">subreddit</span>:  { <span class="key">type</span>: ObjectId, <span class="key">ref</span>: <span class="str">"Subreddit"</span>, <span class="key">required</span>: <span class="kw">true</span> },
+  <span class="key">upvotes</span>:    { <span class="key">type</span>: Number,  <span class="key">default</span>: <span class="num">0</span> },
+  <span class="key">downvotes</span>:  { <span class="key">type</span>: Number,  <span class="key">default</span>: <span class="num">0</span> },
+  <span class="key">voteCount</span>:  { <span class="key">type</span>: Number,  <span class="key">default</span>: <span class="num">0</span> },
+  <span class="key">upvotedBy</span>:  [{ <span class="key">type</span>: ObjectId, <span class="key">ref</span>: <span class="str">"User"</span> }],
+  <span class="key">downvotedBy</span>:[{ <span class="key">type</span>: ObjectId, <span class="key">ref</span>: <span class="str">"User"</span> }],
+}, { <span class="key">timestamps</span>: <span class="kw">true</span> });</pre>
+          </div>
+          <div class="payload-box">
+            <div class="payload-label">Document saved in MongoDB (threads collection)</div>
+            <pre>{
+  <span class="key">"_id"</span>:        <span class="str">"64xyz000000000000000001"</span>,
+  <span class="key">"title"</span>:      <span class="str">"My first thread"</span>,
+  <span class="key">"content"</span>:    <span class="str">"This is the body text"</span>,
+  <span class="key">"author"</span>:     <span class="str">"64user0000000000001"</span>,   <span class="cm">// ObjectId → User</span>
+  <span class="key">"subreddit"</span>:  <span class="str">"64abc123def456789"</span>,    <span class="cm">// ObjectId → Subreddit</span>
+  <span class="key">"upvotes"</span>:    <span class="num">0</span>,
+  <span class="key">"downvotes"</span>:  <span class="num">0</span>,
+  <span class="key">"voteCount"</span>:  <span class="num">0</span>,
+  <span class="key">"createdAt"</span>:  <span class="str">"2026-06-06T10:00:00.000Z"</span>,
+  <span class="key">"updatedAt"</span>:  <span class="str">"2026-06-06T10:00:00.000Z"</span>
+}</pre>
+          </div>
+
+          <table class="schema-table">
+            <thead><tr>
+              <th>Field</th><th>Type</th><th>Required</th><th>Notes</th>
+            </tr></thead>
+            <tbody>
+              <tr><td>title</td><td><span class="type-chip">String</span></td><td><span class="req-badge">REQ</span></td><td>Thread headline</td></tr>
+              <tr><td>content</td><td><span class="type-chip">String</span></td><td><span class="req-badge">REQ</span></td><td>Body text</td></tr>
+              <tr><td>author</td><td><span class="type-chip">ObjectId</span></td><td><span class="req-badge">REQ</span></td><td>Ref → User (set by authHandler)</td></tr>
+              <tr><td>subreddit</td><td><span class="type-chip">ObjectId</span></td><td><span class="req-badge">REQ</span></td><td>Ref → Subreddit</td></tr>
+              <tr><td>upvotes / downvotes</td><td><span class="type-chip">Number</span></td><td><span class="opt-badge">OPT</span></td><td>Default 0</td></tr>
+              <tr><td>voteCount</td><td><span class="type-chip">Number</span></td><td><span class="opt-badge">OPT</span></td><td>upvotes − downvotes</td></tr>
+              <tr><td>createdAt / updatedAt</td><td><span class="type-chip">Date</span></td><td><span class="opt-badge">AUTO</span></td><td>timestamps: true</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end pipeline -->
+
+<!-- RETURN PATH -->
+<div class="return-path">
+  <h3>↩ Response travels back</h3>
+  <div class="return-steps">
+    <div class="ret-step" style="border-color:#f6ad55;color:#f6ad55">MongoDB returns doc</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#68d391;color:#68d391">Service populates refs</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#68d391;color:#68d391">Controller sends 201 JSON</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#5a67d8;color:#5a67d8">Axios resolves res.data.data</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#764abc;color:#764abc">Thunk dispatches fulfilled</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#61dafb;color:#61dafb">Redux stores thread</div>
+    <div class="ret-arrow">→</div>
+    <div class="ret-step" style="border-color:#61dafb;color:#61dafb">Modal closes</div>
+  </div>
+</div>
+
+<!-- POPULATED RESPONSE -->
+<div class="return-path" style="margin-top:16px">
+  <h3>📦 Final JSON response sent to frontend</h3>
+  <div class="payload-box" style="margin-top:12px">
+    <div class="payload-label">HTTP 201 — Response body</div>
+    <pre>{
+  <span class="key">"success"</span>: <span class="kw">true</span>,
+  <span class="key">"message"</span>: <span class="str">"Thread created successfully"</span>,
+  <span class="key">"data"</span>: {
+    <span class="key">"_id"</span>:       <span class="str">"64xyz000000000000000001"</span>,
+    <span class="key">"title"</span>:    <span class="str">"My first thread"</span>,
+    <span class="key">"content"</span>:  <span class="str">"This is the body text"</span>,
+    <span class="key">"author"</span>:   { <span class="key">"_id"</span>: <span class="str">"64user..."</span>, <span class="key">"name"</span>: <span class="str">"Alice"</span> },
+    <span class="key">"subreddit"</span>:{ <span class="key">"_id"</span>: <span class="str">"64abc..."</span>, <span class="key">"name"</span>: <span class="str">"programming"</span>, <span class="key">"description"</span>: <span class="str">"..."</span> },
+    <span class="key">"upvotes"</span>:  <span class="num">0</span>,  <span class="key">"downvotes"</span>: <span class="num">0</span>,  <span class="key">"voteCount"</span>: <span class="num">0</span>,
+    <span class="key">"createdAt"</span>: <span class="str">"2026-06-06T10:00:00.000Z"</span>
+  }
+}</pre>
+  </div>
+</div>
+
+<script>
+  function toggle(card) {
+    card.classList.toggle('open');
+  }
+
+  // Open step 1 by default
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('.step-card').classList.add('open');
+  });
+</script>
+</body>
+</html>
